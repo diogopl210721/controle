@@ -66,6 +66,29 @@ app.Use(async (c, next) =>
 app.UseRateLimiter();
 
 app.MapGet("/health", () => Results.Json(new { status = "ok", servico = "Gestão Ormelez API" }));
+// Login por telefone: a API acha o e-mail da conta e autentica no Supabase Auth.
+// Telefone desconhecido e senha errada dão a mesma resposta.
+app.MapPost("/entrar", async (LoginTelefone corpo, Banco banco, IMemoryCache cache) =>
+{
+    var segredo = app.Configuration["LOGIN_TELEFONE_SEGREDO"];
+    Regras.Exigir(!string.IsNullOrEmpty(segredo), "O acesso por telefone ainda não foi ativado. Entre com o e-mail.");
+    var fone = new string((corpo.Telefone ?? "").Where(char.IsAsciiDigit).ToArray());
+    if (fone.Length > 11 && fone.StartsWith("55")) fone = fone[2..];
+    Regras.Exigir(fone.Length is 10 or 11, "Confira o telefone, com DDD.");
+    Regras.Exigir(corpo.Senha is { Length: > 0 and <= 200 }, "Digite a senha.");
+
+    var chave = "falhas:" + fone;
+    var falhas = cache.Get<int>(chave);
+    if (falhas >= 10) throw new ErroNegocio("Muitas tentativas. Aguarde 10 minutos e tente de novo.", 429);
+    var sessao = await banco.EntrarPorTelefone(fone, corpo.Senha!, segredo!);
+    if (sessao is null)
+    {
+        cache.Set(chave, falhas + 1, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });
+        throw new ErroNegocio("Telefone ou senha incorretos.", 401);
+    }
+    cache.Remove(chave);
+    return Json(sessao);
+});
 app.MapGet("/", () => Results.Redirect("/health"));
 
 // ---- Tudo em /api exige login E vínculo em ieq_usuarios -------------------------
@@ -209,3 +232,4 @@ static JsonObject Filtros(HttpRequest r)
 }
 
 record ExigePerfil(string Perfil);
+record LoginTelefone(string? Telefone, string? Senha);

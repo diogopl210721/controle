@@ -89,3 +89,10 @@ test('agenda e notificações', async () => {
   await ok(jose('POST', '/notificacoes/lidas', { chaves: n.itens.map(x => x.chave) })); assert.equal((await ok(jose('GET', '/notificacoes'))).nao_lidas, 0); assert.ok((await ok(fran('GET', '/notificacoes'))).nao_lidas > 0)
   await ok(fran('POST', `/agenda/${c.id}/cancelar`))
 })
+test('login por telefone', async () => {
+  const entrar = (telefone, senha) => fetch(API + '/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ telefone, senha }) })
+  for (const f of ['(11) 90000-0002', '+55 11 900000002']) { const r = await entrar(f, 'teste'); assert.equal(r.status, 200); T.tel = (await r.json()).access_token; assert.equal((await ok(ch('tel')('GET', '/eu'))).perfil, 'GESTORA') }
+  const a = await entrar('11900000001', 'errada'), b = await entrar('11955555555', 'errada'); assert.equal(a.status, 401); assert.equal(await a.text(), await b.text())
+  const v = await fetch(SB + '/rest/v1/rpc/ieq_login_email', { method: 'POST', body: JSON.stringify({ p: { telefone: '11900000001', segredo: 'chute' } }) }); assert.equal(await v.json(), null)
+  for (let i = 0; i < 9; i++) await entrar('11900000001', 'errada'); assert.equal((await entrar('11900000001', 'teste')).status, 429)
+})

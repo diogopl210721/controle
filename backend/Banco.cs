@@ -43,6 +43,29 @@ public class Banco(HttpClient http, IHttpContextAccessor contexto, ILogger<Banco
         }
     }
 
+    /// <summary>Devolve só os tokens da sessão, ou null se telefone/senha não conferem.</summary>
+    public async Task<string?> EntrarPorTelefone(string telefone, string senha, string segredo)
+    {
+        try
+        {
+            using var r = await http.PostAsync("rest/v1/rpc/ieq_login_email", Corpo(new JsonObject { ["p"] = new JsonObject { ["telefone"] = telefone, ["segredo"] = segredo } }));
+            if (!r.IsSuccessStatusCode) { log.LogError("Falha na busca de conta por telefone: {Status}", (int)r.StatusCode); throw new HttpRequestException(); }
+            var email = JsonNode.Parse(await r.Content.ReadAsStringAsync())?["email"]?.GetValue<string>();
+            if (email is null) return null;
+            using var l = await http.PostAsync("auth/v1/token?grant_type=password", Corpo(new JsonObject { ["email"] = email, ["password"] = senha }));
+            if (l.StatusCode == HttpStatusCode.TooManyRequests) throw new ErroNegocio("Muitas tentativas. Aguarde alguns minutos.", 429);
+            if (l.StatusCode == HttpStatusCode.BadRequest) return null;
+            l.EnsureSuccessStatusCode();
+            var s = JsonNode.Parse(await l.Content.ReadAsStringAsync())!;
+            return new JsonObject { ["access_token"] = s["access_token"]!.DeepClone(), ["refresh_token"] = s["refresh_token"]!.DeepClone() }.ToJsonString();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            throw new ErroNegocio("O serviço de acesso não respondeu. Tente novamente em instantes.", 503);
+        }
+        static StringContent Corpo(JsonObject o) => new(o.ToJsonString(), Encoding.UTF8, "application/json");
+    }
+
     private ErroNegocio Traduzir(string funcao, HttpStatusCode status, string corpo)
     {
         string? codigo = null, mensagem = null;
