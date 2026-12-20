@@ -1,0 +1,12 @@
+node_modules/
+bin/
+obj/
+.next/
+out/
+.env
+.env.*
+!.env.example
+*.log
+.vercel
+next-env.d.ts
+*.tsbuildinfo
