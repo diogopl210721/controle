@@ -101,6 +101,8 @@ var api = app.MapGroup("/api").AddEndpointFilter(async (ctx, next) =>
     {
         var eu = JsonNode.Parse(await http.RequestServices.GetRequiredService<Banco>().Chamar("ieq_eu"));
         perfil = eu?["perfil"]?.GetValue<string>() ?? throw new ErroNegocio("Sua conta não tem acesso ao Gestão Ormelez.", 403);
+        if (http.Request.Path == "/api/eu") return await next(ctx);
+        if (eu["trocar_senha"]?.GetValue<bool>() == true) throw new ErroNegocio("Crie a sua senha para continuar.", 403);
         cache.Set(chave, perfil, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60) });
     }
     var exigido = http.GetEndpoint()?.Metadata.GetMetadata<ExigePerfil>()?.Perfil;

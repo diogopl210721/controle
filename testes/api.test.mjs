@@ -2,10 +2,16 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { randomUUID as id } from 'node:crypto'
 const API = process.env.API ?? 'http://127.0.0.1:5080', SB = process.env.SB ?? 'http://127.0.0.1:54999'
 const login = async e => (await (await fetch(SB + '/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: e, password: 'teste' }) })).json()).access_token
+const trocar = async (e, s) => fetch(SB + '/auth/v1/user', { method: 'PUT', headers: { authorization: 'Bearer ' + await login(e) }, body: JSON.stringify({ password: s }) })
 const T = { jose: await login('jose@teste.local'), fran: await login('fran@teste.local'), intruso: await login('intruso@teste.local') }
 const ch = quem => async (m, r, b) => { const x = await fetch(API + '/api' + r, { method: m, headers: { ...(quem && { authorization: 'Bearer ' + T[quem] }), 'content-type': 'application/json' }, body: b && JSON.stringify(b) }); return { s: x.status, j: await x.json() } }
 const fran = ch('fran'), jose = ch('jose'), ok = async p => { const r = await p; assert.equal(r.s, 200, JSON.stringify(r.j)); return r.j }, nega = async (p, s, re) => { const r = await p; assert.equal(r.s, s, JSON.stringify(r.j)); if (re) assert.match(r.j.erro, re) }
-const hoje = (await ok(fran('GET', '/eu'))).hoje, mais = (d, n) => { const x = new Date(d + 'T12:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
+test('senha provisória não abre nenhum dado', async () => {
+  for (const q of ['jose', 'fran']) { assert.equal((await ok(ch(q)('GET', '/eu'))).trocar_senha, true); await nega(ch(q)('GET', '/painel'), 403, /Crie a sua senha/) }
+  const d = await fetch(SB + '/rest/v1/rpc/ieq_painel', { method: 'POST', headers: { authorization: 'Bearer ' + T.jose }, body: '{}' }).then(r => r.json()); assert.equal(d.igreja, null)
+  for (const q of ['jose', 'fran']) { await trocar(q + '@teste.local', 'minha-senha'); assert.equal((await ok(ch(q)('GET', '/eu'))).trocar_senha, false) }
+})
+const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()), mais = (d, n) => { const x = new Date(d + 'T12:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
 const ig = () => ok(jose('GET', '/igreja/resumo')), crl = () => ok(jose('GET', '/crl/resumo'))
 
 test('acesso: sem login, token falso, conta de outro sistema', async () => {
@@ -91,8 +97,8 @@ test('agenda e notificações', async () => {
 })
 test('login por telefone', async () => {
   const entrar = (telefone, senha) => fetch(API + '/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ telefone, senha }) })
-  for (const f of ['(11) 90000-0002', '+55 11 900000002']) { const r = await entrar(f, 'teste'); assert.equal(r.status, 200); T.tel = (await r.json()).access_token; assert.equal((await ok(ch('tel')('GET', '/eu'))).perfil, 'GESTORA') }
+  for (const f of ['(11) 90000-0002', '+55 11 900000002']) { const r = await entrar(f, 'minha-senha'); assert.equal(r.status, 200); T.tel = (await r.json()).access_token; assert.equal((await ok(ch('tel')('GET', '/eu'))).perfil, 'GESTORA') }
   const a = await entrar('11900000001', 'errada'), b = await entrar('11955555555', 'errada'); assert.equal(a.status, 401); assert.equal(await a.text(), await b.text())
   const v = await fetch(SB + '/rest/v1/rpc/ieq_login_email', { method: 'POST', body: JSON.stringify({ p: { telefone: '11900000001', segredo: 'chute' } }) }); assert.equal(await v.json(), null)
-  for (let i = 0; i < 9; i++) await entrar('11900000001', 'errada'); assert.equal((await entrar('11900000001', 'teste')).status, 429)
+  for (let i = 0; i < 9; i++) await entrar('11900000001', 'errada'); assert.equal((await entrar('11900000001', 'minha-senha')).status, 429)
 })

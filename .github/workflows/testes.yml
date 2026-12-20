@@ -1,0 +1,30 @@
+name: Testes
+on: { push: { branches: [main] }, pull_request: {} }
+permissions: { contents: read }
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['55432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: testes/subir.sh
+      - run: node --test testes/api.test.mjs
+  site:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://exemplo.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: teste, NEXT_PUBLIC_API_URL: 'https://exemplo.onrender.com' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build

@@ -1,0 +1,20 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { FileSpreadsheet, FileText } from 'lucide-react'
+import { data, fimMes, hoje, inicioMes, type Reg } from '@/lib/formato'
+import { celula, excel, montar, pdf, type Relatorio } from '@/lib/relatorio'
+import { avisar, Carregando, Erro, Titulo } from '@/ui/base'
+
+export default function Relatorios() {
+  const h = hoje(), [modulo, setModulo] = useState('igreja'), [tipo, setTipo] = useState('mes'), [mes, setMes] = useState(h.slice(0, 7)), [ano, setAno] = useState(h.slice(0, 4)), [de, setDe] = useState(inicioMes(h)), [ate, setAte] = useState(h)
+  const [ini, fim] = tipo === 'mes' ? [mes + '-01', /^\d{4}-\d\d$/.test(mes) ? fimMes(mes + '-01') : ''] : tipo === 'ano' ? [`${ano}-01-01`, `${ano}-12-31`] : [de, ate], valido = /^\d{4}-\d\d-\d\d$/.test(ini) && /^\d{4}-\d\d-\d\d$/.test(fim) && ini <= fim
+  const chave = valido ? `${modulo}|${ini}|${fim}` : '', [e, setE] = useState<{ chave: string; r?: Relatorio; erro?: string }>({ chave: '-' }), [vez, setVez] = useState(0), [gerando, setGerando] = useState('')
+  useEffect(() => { if (!chave) return; let vivo = true; const [m, i, f] = chave.split('|'); montar(m, i, f).then(r => vivo && setE({ chave, r }), x => vivo && setE({ chave, erro: x.message })); return () => { vivo = false } }, [chave, vez])
+  const r = e.chave === chave ? e.r : undefined, exportar = async (n: string, f: (r: Relatorio) => Promise<void>) => { setGerando(n); try { await f(r!); avisar(`${n} gerado.`) } catch { avisar(`Não foi possível gerar o ${n}.`) } setGerando('') }
+  return <><Titulo acao={<><button className="botao claro" disabled={!r || !!gerando} onClick={() => exportar('PDF', pdf)}><FileText aria-hidden />{gerando === 'PDF' ? 'Gerando…' : 'PDF'}</button><button className="botao claro" disabled={!r || !!gerando} onClick={() => exportar('Excel', excel)}><FileSpreadsheet aria-hidden />{gerando === 'Excel' ? 'Gerando…' : 'Excel'}</button></>}>Relatórios</Titulo>
+    <div className="filtros"><div className="alternar" role="group" aria-label="Módulo">{[['igreja', 'Igreja'], ['chacara', 'Chácara'], ['crl', 'CRL']].map(([v, t]) => <button key={v} aria-pressed={modulo === v} onClick={() => setModulo(v)}>{t}</button>)}</div>
+      <select aria-label="Período" value={tipo} onChange={x => setTipo(x.target.value)}><option value="mes">Por mês</option><option value="ano">Por ano</option><option value="datas">Entre datas</option></select>
+      {tipo === 'mes' && <input type="month" aria-label="Mês" value={mes} onChange={x => setMes(x.target.value)} />}{tipo === 'ano' && <input inputMode="numeric" aria-label="Ano" className="ano" value={ano} onChange={x => setAno(x.target.value.replace(/\D/g, '').slice(0, 4))} />}{tipo === 'datas' && <><input type="date" aria-label="De" value={de} onChange={x => setDe(x.target.value)} /><input type="date" aria-label="Até" value={ate} onChange={x => setAte(x.target.value)} /></>}</div>
+    {!valido ? <div className="vazio"><p>Escolha um período válido.</p></div> : e.chave !== chave ? <Carregando /> : !r ? <Erro texto={e.erro!} tentar={() => { setE({ chave: '-' }); setVez(vez + 1) }} /> : <article className="relatorio" data-area={modulo}><h2>{r.titulo}</h2><p>{r.periodo}</p><dl className="resumo">{r.resumo.map(([k, v, t]) => <div key={k}><dt>{k}</dt><dd>{celula(v, t)}</dd></div>)}</dl>
+      {r.secoes.map(s => <section key={s.titulo}><h3>{s.titulo}</h3>{!s.linhas.length ? <p className="nada">Nenhum registro no período.</p> : <div className="rolagem" tabIndex={0} role="region" aria-label={s.titulo}><table><thead><tr>{s.colunas.map(([c, t]) => <th key={c} scope="col" className={t === 'dinheiro' || t === 'numero' ? 'num' : ''}>{c}</th>)}</tr></thead><tbody>{s.linhas.map((l, i) => <tr key={i}>{l.map((v, k) => <td key={k} className={['dinheiro', 'numero'].includes(s.colunas[k][1]) ? 'num' : ''}>{celula(v, s.colunas[k][1])}</td>)}</tr>)}</tbody>{s.total && <tfoot><tr>{s.total.map((v, k) => <td key={k} className={['dinheiro', 'numero'].includes(s.colunas[k][1]) ? 'num' : ''}>{typeof v === 'string' ? v : celula(v, s.colunas[k][1])}</td>)}</tr></tfoot>}</table></div>}</section>)}</article>}</>
+}

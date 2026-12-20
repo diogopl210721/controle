@@ -13,11 +13,12 @@ http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), b = await corpo(req), claims = ler((req.headers.authorization ?? '').slice(7))
   const user = x => ({ id: x.id, aud: 'authenticated', role: 'authenticated', email: x.email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() })
   if (u.pathname === '/auth/v1/token') {
-    const q = await pool.query('select * from auth.users where email=$1 and senha_teste=$2', [b.email, b.password])
+    const q = await pool.query('select * from auth.users where email=$1 and encrypted_password=$2', [b.email, b.password])
     if (!q.rowCount) return env(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' })
     const x = q.rows[0], exp = Math.floor(Date.now() / 1000) + 3600
     return env(200, { access_token: assinar({ sub: x.id, role: 'authenticated', email: x.email, exp }), token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r' + x.id, user: user(x) })
   }
+  if (u.pathname === '/auth/v1/user' && req.method === 'PUT' && claims) { await pool.query('update auth.users set encrypted_password=$1 where id=$2', [b.password, claims.sub]); return env(200, user({ id: claims.sub, email: claims.email })) }
   if (u.pathname === '/auth/v1/user') return claims ? env(200, user({ id: claims.sub, email: claims.email })) : env(401, { msg: 'invalid' })
   if (u.pathname.startsWith('/auth/v1/')) return env(204)
   const f = u.pathname.match(/^\/rest\/v1\/rpc\/(ieq_[a-z_]+)$/)?.[1]

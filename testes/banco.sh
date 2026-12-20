@@ -7,4 +7,8 @@ psql "$ADMIN/postgres" -qc 'drop database if exists ormelez_teste' -c 'create da
 DB="$ADMIN/ormelez_teste"
 psql "$DB" -v ON_ERROR_STOP=1 -q -f testes/supabase_local.sql
 for m in supabase/migrations/*.sql; do psql "$DB" -v ON_ERROR_STOP=1 -q -1 -f "$m"; done
-psql "$DB" -v ON_ERROR_STOP=1 -qAt -c "select public.ieq_vincular_usuario('jose@teste.local','ADMIN','Pr. José','(11) 90000-0001')" -c "select public.ieq_vincular_usuario('fran@teste.local','GESTORA','Fran','+55 11 90000-0002')" -c "insert into public.ieq_segredos values ('login_telefone', encode(sha256('segredo-teste'),'hex'))"
+psql "$DB" -v ON_ERROR_STOP=1 -qAt <<'SQL'
+insert into ieq_segredos values ('login_telefone', encode(sha256('segredo-teste'),'hex'));
+select ieq_cadastrar_acesso('jose@teste.local','ADMIN','Pr. José','(11) 90000-0001');
+select ieq_cadastrar_acesso('fran@teste.local','GESTORA','Fran','+55 11 90000-0002');
+SQL
