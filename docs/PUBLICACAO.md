@@ -28,10 +28,6 @@ Serviço Docker com pasta `backend`, health check `/health` e as variáveis de `
 ## 4. Site (Vercel)
 Projeto ligado a este repositório, pasta `frontend`, com as variáveis de `frontend/.env.example`. Cada envio para `main` publica.
 
-## 5. Endereço www.ieqvilareal.com.br/controle (ainda não configurado)
-Um DNS aponta o domínio inteiro, não uma pasta. Hoje o domínio serve o site e o app da igreja pelo GitHub Pages, que não faz proxy. Há dois caminhos:
-
-- **Subdomínio (mais simples)**: `controle.ieqvilareal.com.br`. Adicione o domínio no projeto da Vercel e crie no DNS o registro CNAME que ela indicar.
-- **Pasta /controle**: exige um proxy na frente do domínio, como Cloudflare. Um Worker na rota `www.ieqvilareal.com.br/controle*` repassa para o endereço da Vercel, mantendo o caminho. No site, defina `NEXT_PUBLIC_BASE_PATH=/controle` e publique de novo.
-
-Nos dois casos, acrescente o novo endereço em `CORS_ORIGINS` na API.
+## 5. Endereço no domínio da igreja
+- **ieqvilareal.com.br/controle** (ativo): página de entrada no repositório `app-igreja-vila-real`, pasta `controle/`, que leva ao endereço da Vercel. O GitHub Pages não faz proxy, então a barra do navegador passa a mostrar o endereço final.
+- **controle.ieqvilareal.com.br** (falta o DNS): já está no projeto da Vercel e em `CORS_ORIGINS`. No Registro.br, adicione o registro CNAME `controle` apontando para `fdbc52b3b9a03432.vercel-dns-017.com`. Depois, troque o destino na página `controle/`.
