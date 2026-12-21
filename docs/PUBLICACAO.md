@@ -30,4 +30,4 @@ Projeto ligado a este repositório, pasta `frontend`, com as variáveis de `fron
 
 ## 5. Endereço no domínio da igreja
 - **ieqvilareal.com.br/controle** (ativo): página de entrada no repositório `app-igreja-vila-real`, pasta `controle/`, que leva ao endereço da Vercel. O GitHub Pages não faz proxy, então a barra do navegador passa a mostrar o endereço final.
-- **controle.ieqvilareal.com.br** (falta o DNS): já está no projeto da Vercel e em `CORS_ORIGINS`. No Registro.br, adicione o registro CNAME `controle` apontando para `fdbc52b3b9a03432.vercel-dns-017.com`. Depois, troque o destino na página `controle/`.
+- **controle.ieqvilareal.com.br** (ativo): está no projeto da Vercel e em `CORS_ORIGINS`. DNS: CNAME `controle` → `fdbc52b3b9a03432.vercel-dns-017.com` no Registro.br.
